@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Catálogo de coches a escala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: mesa de catalogación. Barra fija de búsqueda y filtros, rejilla densa de tarjetas con foto, ficha lateral sin perder la rejilla. */
+:root{--bg:#eef1f3;--surface:#ffffff;--ink:#16222b;--muted:#5c6b76;--line:#d5dce1;--accent:#0f5c3f;--accent-ink:#ffffff;--warn:#9a5b00;--warn-bg:#fdf0d5;--bad:#a12622;--bad-bg:#fbe2e0;--ok:#0f5c3f;--ok-bg:#dcefe6;--display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow","Segoe UI",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10171c;--surface:#1a242b;--ink:#e8eef1;--muted:#9aa9b3;--line:#2e3b44;--accent:#49b98a;--accent-ink:#06251a;--warn:#f0b955;--warn-bg:#3a2c0f;--bad:#f08d88;--bad-bg:#3d1b19;--ok:#6fd0a4;--ok-bg:#173326}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10171c;--surface:#1a242b;--ink:#e8eef1;--muted:#9aa9b3;--line:#2e3b44;--accent:#49b98a;--accent-ink:#06251a;--warn:#f0b955;--warn-bg:#3a2c0f;--bad:#f08d88;--bad-bg:#3d1b19;--ok:#6fd0a4;--ok-bg:#173326}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--body)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+img{max-width:100%;display:block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:18px 20px 10px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between}
+.top h1{font:700 30px/1 var(--display);letter-spacing:.01em;margin:0;text-transform:uppercase;text-wrap:balance}
+.top p{margin:4px 0 0;color:var(--muted);font-size:14px;max-width:62ch}
+.stats{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-end}
+.stat b{display:block;font:600 24px/1 var(--display);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden;width:120px}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+.lang{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface);align-self:flex-start}
+.lang button{border:0;background:none;padding:6px 11px;cursor:pointer;font:600 14px var(--display);letter-spacing:.06em;color:var(--muted)}
+.lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="top">
+  <div>
+    <h1 data-t="title">Catálogo de coches a escala</h1>
+    <p id="sub" data-t="sub_read">80 coches catalogados a partir de fotos. Pulsa un coche para ver sus fotos y su ficha.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="s-shown">–</b><span data-t="stat_shown">coches a la vista</span></div>
+    <div class="stat" id="stat-rev" hidden><b id="s-rev">–</b><span data-t="stat_rev">revisados</span><div class="bar"><i id="s-bar"></i></div></div>
+    <div class="stat" id="stat-val"><b id="s-val">–</b><span data-t="stat_val">valor estimado a la vista</span></div>
+    <div class="lang" role="group" aria-label="Idioma / Language / Språk">
+      <button type="button" data-lang="es" aria-pressed="true">ES</button><button type="button" data-lang="en" aria-pressed="false">EN</button><button type="button" data-lang="no" aria-pressed="false">NO</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.tabs a{padding:7px 14px;text-decoration:none;color:var(--muted);font-weight:600}
+.tabs a[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
+.search{flex:1 1 220px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+select.f,.btn{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.chip{padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);cursor:pointer;font-size:13.5px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.save{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+.save.local{color:var(--warn)}
+</style>
+<div class="tools">
+  <div class="row">
+    <nav class="tabs" id="tabs"><a href="#coches" id="tab-coches" data-t="tab_cars">Coches</a><a href="#fotos" id="tab-fotos" data-t="tab_photos">Fotos</a></nav>
+    <input class="search" id="q" type="search" data-tp="search_ph" placeholder="Buscar: modelo, piloto, referencia, dorsal…" autocomplete="off">
+    <select class="f" id="f-cat"></select>
+    <select class="f" id="f-marca"></select>
+    <select class="f" id="f-escala"></select>
+    <select class="f" id="f-sort"></select>
+  </div>
+  <div class="row" id="chips">
+    <button class="chip edit-only" aria-pressed="false" data-chip="pend" data-t="chip_pend" hidden>Sin revisar</button>
+    <button class="chip" aria-pressed="false" data-chip="duda" data-t="chip_duda">Con dudas</button>
+    <button class="chip" aria-pressed="false" data-chip="caja" data-t="chip_caja">Con caja o funda</button>
+    <button class="chip" aria-pressed="false" data-chip="cert" data-t="chip_cert">Con certificado</button>
+    <button class="chip" aria-pressed="false" data-chip="lim" data-t="chip_lim">Edición limitada</button>
+    <button class="chip" aria-pressed="false" data-chip="sinprecio" data-t="chip_sinprecio">Sin precio</button>
+    <button class="btn" id="clear" type="button" data-t="clear">Quitar filtros</button>
+    <button class="btn" id="export" type="button" data-t="export">Exportar CSV</button>
+    <span class="save" id="save" role="status"></span>
+  </div>
+</div>
+
+<style>
+main{padding:16px 20px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;overflow:hidden;min-width:0;border-left:5px solid var(--line)}
+.card.rev{border-left-color:var(--ok)}
+.card.duda{border-left-color:var(--warn)}
+.card.baja{border-left-color:var(--bad)}
+.card:hover{border-color:var(--accent);border-left-width:5px}
+.card .ph{aspect-ratio:4/3;background:var(--bg);overflow:hidden;position:relative}
+.card .ph img{width:100%;height:100%;object-fit:cover}
+.card .ph .n{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:1px 7px;border-radius:999px}
+.card .ph .none{display:grid;place-items:center;height:100%;color:var(--muted);font-size:13px;padding:10px;text-align:center}
+.card .bd{padding:10px 12px 12px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.card .id{font:600 13px/1 var(--display);letter-spacing:.06em;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.card h3{margin:0;font:600 18px/1.15 var(--display);overflow-wrap:anywhere}
+.card .sub{font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+.pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.pill{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.pill.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.pill.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+.price{font:600 17px/1 var(--display);font-variant-numeric:tabular-nums;margin-top:3px}
+.price small{font:400 12px var(--body);color:var(--muted)}
+.empty{padding:40px 10px;text-align:center;color:var(--muted)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.ptile{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.ptile button{border:0;padding:0;background:var(--bg);cursor:zoom-in}
+.ptile img{width:100%;aspect-ratio:1;object-fit:cover}
+.ptile .pb{padding:7px 8px 9px;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.ptile select{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:13px}
+.ptile .t{color:var(--muted);overflow-wrap:anywhere}
+</style>
+<main>
+  <section id="v-coches"><div class="grid" id="grid"></div><p class="empty" id="empty" hidden data-t="empty">Ningún coche coincide con la búsqueda y los filtros. Pulsa «Quitar filtros» para verlos todos.</p></section>
+  <section id="v-fotos" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <select class="f" id="pf"></select>
+      <span style="color:var(--muted);font-size:14px" id="pf-help"></span>
+    </div>
+    <div class="pgrid" id="pgrid"></div>
+  </section>
+</main>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(8,14,18,.5);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--surface);z-index:21;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.dh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dh .t{flex:1;min-width:0;font:700 20px/1.1 var(--display);overflow-wrap:anywhere}
+.dh .t small{display:block;font:600 12px var(--display);letter-spacing:.06em;color:var(--muted)}
+.db{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:8px;background:var(--bg);min-width:0}
+.gal figure{margin:0;flex:0 0 100%;scroll-snap-align:center;display:grid;place-items:center;min-width:0;position:relative}
+.gal img{max-height:46vh;width:auto;max-width:100%;object-fit:contain}
+.gal figcaption{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:2px 8px;border-radius:999px}
+.gnav{display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}
+.thumbs button{border:2px solid transparent;border-radius:6px;padding:0;overflow:hidden;cursor:pointer;background:none}
+.thumbs button[aria-current="true"]{border-color:var(--accent)}
+.thumbs img{width:62px;height:48px;object-fit:cover}
+.form{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 12px}
+.fld{display:flex;flex-direction:column;gap:3px;grid-column:span 3;min-width:0}
+.fld.w6{grid-column:span 6}.fld.w2{grid-column:span 2}
+.fld label,.kv dt{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.fld input,.fld select,.fld textarea{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);width:100%}
+.fld textarea{min-height:58px;resize:vertical}
+.grp{font:600 15px var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);grid-column:span 6;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;padding:6px 4px;border:0;background:var(--bg);cursor:pointer;font-size:13.5px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 18px;margin:0}
+.kv div{min-width:0}.kv div.w{grid-column:1/-1}
+.kv dd{margin:2px 0 0;overflow-wrap:anywhere}
+.kv dd.big{font:600 24px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.note{background:var(--warn-bg);color:var(--warn);padding:8px 10px;border-radius:8px;font-size:14px}
+.src{font-size:13px;color:var(--muted)}
+.df{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.pri[aria-pressed="true"]{background:var(--ok-bg);color:var(--ok)}
+.kbd{font-size:12px;color:var(--muted);margin-left:auto}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:40;font-size:14px;max-width:90%}
+@media (max-width:560px){.fld,.fld.w2{grid-column:span 6}.top h1{font-size:24px}.kbd{display:none}}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="d-title">
+  <div class="dh">
+    <button class="btn" id="d-prev" type="button">←</button>
+    <button class="btn" id="d-next" type="button">→</button>
+    <div class="t" id="d-title"></div>
+    <button class="btn" id="d-close" type="button" data-t="close">Cerrar</button>
+  </div>
+  <div class="db" id="d-body"></div>
+  <div class="df">
+    <button class="btn pri edit-only" id="d-rev" type="button" aria-pressed="false" hidden></button>
+    <button class="btn edit-only" id="d-revnext" type="button" data-t="rev_next" hidden>Revisado y siguiente</button>
+    <span class="kbd" id="kbd"></span>
+  </div>
+</aside>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var S={
+es:{title:"Catálogo de coches a escala",sub_edit:"Primera clasificación a partir de 105 fotos. Abre cada coche, corrige lo que veas y márcalo como revisado.",sub_read:"{n} coches catalogados a partir de fotos. Pulsa un coche para ver sus fotos y su ficha.",stat_shown:"coches a la vista",stat_rev:"revisados",stat_val:"valor estimado a la vista",of:"de",tab_cars:"Coches",tab_photos:"Fotos",search_ph:"Buscar: modelo, piloto, referencia, dorsal…",all_cat:"Todas las categorías",all_brand:"Todas las marcas",all_scale:"Todas las escalas",sort_id:"Orden: catálogo",sort_val:"Orden: valor (mayor primero)",sort_brand:"Orden: marca",sort_model:"Orden: modelo",chip_pend:"Sin revisar",chip_duda:"Con dudas",chip_caja:"Con caja o funda",chip_cert:"Con certificado",chip_lim:"Edición limitada",chip_sinprecio:"Sin precio",clear:"Quitar filtros",export:"Exportar CSV",loading:"Cargando…",saving:"Guardando…",saved:"Cambios guardados",save_fail:"No se pudo guardar. Inténtalo de nuevo.",readonly:"Vista de solo lectura",empty:"Ningún coche coincide con la búsqueda y los filtros. Pulsa «Quitar filtros» para verlos todos.",load_error:"No se pudieron cargar los datos del catálogo. Recarga la página.",pf_all:"Todas las fotos",pf_ind:"Asignadas a un coche",pf_grp:"Grupales",pf_ref:"Capturas de referencia",pf_none:"Sin asignar",pf_help_edit:"Cambia el desplegable de una foto para moverla a otro coche. P1 a P105 es el orden en que llegaron.",pf_help_read:"Las 105 fotos en el orden en que se hicieron. Pulsa una foto para abrir la ficha de su coche.",unassigned:"Sin asignar",group:"Foto grupal",refcap:"Captura de referencia",moved:"Foto {p} movida.",prev_car:"Coche anterior",next_car:"Coche siguiente",close:"Cerrar",rev_mark:"Marcar como revisado",rev_done:"✓ Revisado (pulsa para desmarcar)",rev_next:"Revisado y siguiente",kbd:"Alt + ← → cambia de coche · Esc cierra",last:"Era el último coche de la lista a la vista.",no_photo:"Sin foto individual",photo1:"1 foto",photos:"{n} fotos",reviewed:"✓ Revisado",p_box:"Caja",p_cert:"Certificado",p_lim:"Ed. limitada",p_unid:"Sin identificar",p_doubt:"Con dudas",no_price:"Sin precio",group_only:"Este coche solo aparece en una foto grupal.",group_only_edit:"Hazle una foto individual o asígnale una desde la vista Fotos.",to_check:"Por comprobar:",in_view:"{i} de {n} a la vista",g_ident:"Identificación",f_modelo:"Modelo",f_marca:"Marca",f_ref:"Referencia",f_ev:"Piloto, evento o color",f_dorsal:"Dorsal",f_escala:"Escala",f_cat:"Categoría",f_conf:"Identificación",f_verificar:"Qué falta por comprobar",g_state:"Estado y embalaje",f_estado:"Estado del coche",f_urna:"Urna acrílica",f_caja:"Caja o funda",f_cajaq:"Qué caja o funda",f_cert:"Certificado",f_certno:"Número de certificado",f_edicion:"Edición limitada",f_obs:"Observaciones",g_price:"Precio estimado",f_pmin:"Mínimo (€)",f_pmax:"Máximo (€)",f_mid:"Punto medio",f_range:"Rango",price_note:"Precios de anuncio vistos el 17-12-2026 en Google Shopping y eBay, sin envío. No son ventas cerradas.",edit_note:"Los datos se editan en español.",tri_si:"Sí",tri_no:"No",tri_q:"Sin ver",est_:"Sin valorar","est_Como nuevo":"Como nuevo","est_Muy bueno":"Muy bueno",est_Bueno:"Bueno","est_Con defectos":"Con defectos","est_Para piezas":"Para piezas",conf_Alta:"Alta",conf_Media:"Media (falta algún dato)",conf_Baja:"Baja (sin identificar)",csv_ok:"CSV preparado para descargar.",csv_copied:"CSV copiado. Pégalo en Excel o en un archivo .csv.",csv_fail:"No se pudo descargar ni copiar el CSV desde aquí.",rev_col:"Revisado",col_tipo:"Tipo de referencia",col_fuente:"Fuente del precio",fotos_col:"Fotos",prev_photo:"Foto anterior",next_photo:"Foto siguiente",photo:"Foto",no_car:"sin coche asignado",yes:"Sí",no:"No"},
+en:{title:"Scale model car catalogue",sub_edit:"First sort from 105 photos. Open each car, correct anything you see and mark it as reviewed.",sub_read:"{n} cars catalogued from photos. Click a car to see its photos and details.",stat_shown:"cars shown",stat_rev:"reviewed",stat_val:"estimated value shown",of:"of",tab_cars:"Cars",tab_photos:"Photos",search_ph:"Search: model, driver, reference, number…",all_cat:"All categories",all_brand:"All brands",all_scale:"All scales",sort_id:"Sort: catalogue",sort_val:"Sort: value (highest first)",sort_brand:"Sort: brand",sort_model:"Sort: model",chip_pend:"Not reviewed",chip_duda:"With open questions",chip_caja:"With box or sleeve",chip_cert:"With certificate",chip_lim:"Limited edition",chip_sinprecio:"No price",clear:"Clear filters",export:"Export CSV",loading:"Loading…",saving:"Saving…",saved:"Changes saved",save_fail:"Couldn't save. Please try again.",readonly:"Read-only view",empty:"No car matches the search and filters. Click “Clear filters” to see them all.",load_error:"The catalogue data couldn't be loaded. Reload the page.",pf_all:"All photos",pf_ind:"Assigned to a car",pf_grp:"Group photos",pf_ref:"Reference screenshots",pf_none:"Unassigned",pf_help_edit:"Change a photo's drop-down to move it to another car. P1 to P105 is the order they arrived in.",pf_help_read:"All 105 photos in the order they were taken. Click a photo to open its car's details.",unassigned:"Unassigned",group:"Group photo",refcap:"Reference screenshot",moved:"Photo {p} moved.",prev_car:"Previous car",next_car:"Next car",close:"Close",rev_mark:"Mark as reviewed",rev_done:"✓ Reviewed (click to undo)",rev_next:"Reviewed, next",kbd:"Alt + ← → changes car · Esc closes",last:"That was the last car in the list shown.",no_photo:"No photo of its own",photo1:"1 photo",photos:"{n} photos",reviewed:"✓ Reviewed",p_box:"Box",p_cert:"Certificate",p_lim:"Ltd. edition",p_unid:"Not identified",p_doubt:"Open questions",no_price:"No price",group_only:"This car only appears in a group photo.",group_only_edit:"Take a photo of it, or assign one from the Photos view.",to_check:"To check:",in_view:"{i} of {n} shown",g_ident:"Identification",f_modelo:"Model",f_marca:"Brand",f_ref:"Reference",f_ev:"Driver, event or colour",f_dorsal:"Race number",f_escala:"Scale",f_cat:"Category",f_conf:"Identification",f_verificar:"Still to check",g_state:"Condition and packaging",f_estado:"Condition of the car",f_urna:"Acrylic display case",f_caja:"Box or sleeve",f_cajaq:"Which box or sleeve",f_cert:"Certificate",f_certno:"Certificate number",f_edicion:"Limited edition",f_obs:"Notes",g_price:"Estimated price",f_pmin:"Low (€)",f_pmax:"High (€)",f_mid:"Midpoint",f_range:"Range",price_note:"Asking prices seen on 17 Dec 2026 on Google Shopping and eBay, excluding shipping. They are not completed sales.",edit_note:"Data is edited in Spanish.",tri_si:"Yes",tri_no:"No",tri_q:"Not seen",est_:"Not assessed","est_Como nuevo":"Mint","est_Muy bueno":"Very good",est_Bueno:"Good","est_Con defectos":"With defects","est_Para piezas":"For parts",conf_Alta:"High",conf_Media:"Medium (some detail missing)",conf_Baja:"Low (not identified)",csv_ok:"CSV ready to download.",csv_copied:"CSV copied. Paste it into Excel or a .csv file.",csv_fail:"The CSV couldn't be downloaded or copied from here.",rev_col:"Reviewed",col_tipo:"Reference type",col_fuente:"Price source",fotos_col:"Photos",prev_photo:"Previous photo",next_photo:"Next photo",photo:"Photo",no_car:"no car assigned",yes:"Yes",no:"No"},
+no:{title:"Katalog over modellbiler",sub_edit:"Første sortering fra 105 bilder. Åpne hver bil, rett det du ser og merk den som gjennomgått.",sub_read:"{n} biler katalogisert fra bilder. Trykk på en bil for å se bildene og detaljene.",stat_shown:"biler vist",stat_rev:"gjennomgått",stat_val:"anslått verdi vist",of:"av",tab_cars:"Biler",tab_photos:"Bilder",search_ph:"Søk: modell, fører, referanse, startnummer…",all_cat:"Alle kategorier",all_brand:"Alle merker",all_scale:"Alle skalaer",sort_id:"Sortering: katalog",sort_val:"Sortering: verdi (høyest først)",sort_brand:"Sortering: merke",sort_model:"Sortering: modell",chip_pend:"Ikke gjennomgått",chip_duda:"Med åpne spørsmål",chip_caja:"Med eske eller omslag",chip_cert:"Med sertifikat",chip_lim:"Begrenset opplag",chip_sinprecio:"Uten pris",clear:"Fjern filtre",export:"Eksporter CSV",loading:"Laster…",saving:"Lagrer…",saved:"Endringer lagret",save_fail:"Kunne ikke lagre. Prøv igjen.",readonly:"Kun visning",empty:"Ingen biler passer søket og filtrene. Trykk «Fjern filtre» for å se alle.",load_error:"Katalogdataene kunne ikke lastes. Last inn siden på nytt.",pf_all:"Alle bilder",pf_ind:"Knyttet til en bil",pf_grp:"Gruppebilder",pf_ref:"Referanseskjermbilder",pf_none:"Ikke knyttet",pf_help_edit:"Endre nedtrekkslisten på et bilde for å flytte det til en annen bil. P1 til P105 er rekkefølgen de kom i.",pf_help_read:"Alle 105 bildene i rekkefølgen de ble tatt. Trykk på et bilde for å åpne bilens detaljer.",unassigned:"Ikke knyttet",group:"Gruppebilde",refcap:"Referanseskjermbilde",moved:"Bilde {p} flyttet.",prev_car:"Forrige bil",next_car:"Neste bil",close:"Lukk",rev_mark:"Merk som gjennomgått",rev_done:"✓ Gjennomgått (trykk for å angre)",rev_next:"Gjennomgått, neste",kbd:"Alt + ← → bytter bil · Esc lukker",last:"Det var den siste bilen i listen som vises.",no_photo:"Ikke eget bilde",photo1:"1 bilde",photos:"{n} bilder",reviewed:"✓ Gjennomgått",p_box:"Eske",p_cert:"Sertifikat",p_lim:"Begr. opplag",p_unid:"Ikke identifisert",p_doubt:"Åpne spørsmål",no_price:"Uten pris",group_only:"Denne bilen finnes bare på et gruppebilde.",group_only_edit:"Ta et bilde av den, eller knytt et bilde til den i Bilder-visningen.",to_check:"Gjenstår å sjekke:",in_view:"{i} av {n} vist",g_ident:"Identifisering",f_modelo:"Modell",f_marca:"Merke",f_ref:"Referanse",f_ev:"Fører, løp eller farge",f_dorsal:"Startnummer",f_escala:"Skala",f_cat:"Kategori",f_conf:"Identifisering",f_verificar:"Gjenstår å sjekke",g_state:"Tilstand og emballasje",f_estado:"Bilens tilstand",f_urna:"Montrekasse i akryl",f_caja:"Eske eller omslag",f_cajaq:"Hvilken eske eller omslag",f_cert:"Sertifikat",f_certno:"Sertifikatnummer",f_edicion:"Begrenset opplag",f_obs:"Merknader",g_price:"Anslått pris",f_pmin:"Lav (€)",f_pmax:"Høy (€)",f_mid:"Midtpunkt",f_range:"Spenn",price_note:"Annonsepriser sett 17.12.2026 på Google Shopping og eBay, uten frakt. Det er ikke gjennomførte salg.",edit_note:"Dataene redigeres på spansk.",tri_si:"Ja",tri_no:"Nei",tri_q:"Ikke sett",est_:"Ikke vurdert","est_Como nuevo":"Som ny","est_Muy bueno":"Meget god",est_Bueno:"God","est_Con defectos":"Med feil","est_Para piezas":"Til deler",conf_Alta:"Høy",conf_Media:"Middels (mangler noe)",conf_Baja:"Lav (ikke identifisert)",csv_ok:"CSV klar til nedlasting.",csv_copied:"CSV kopiert. Lim den inn i Excel eller en .csv-fil.",csv_fail:"CSV-filen kunne ikke lastes ned eller kopieres herfra.",rev_col:"Gjennomgått",col_tipo:"Referansetype",col_fuente:"Priskilde",fotos_col:"Bilder",prev_photo:"Forrige bilde",next_photo:"Neste bilde",photo:"Bilde",no_car:"ingen bil knyttet",yes:"Ja",no:"Nei"}};
+var LOC={es:"es-ES",en:"en-GB",no:"nb-NO"},HTML_LANG={es:"es",en:"en",no:"nb"};
+var LANG="es";
+function T(k,v){var s=(S[LANG]&&S[LANG][k]!=null)?S[LANG][k]:(S.es[k]!=null?S.es[k]:k);if(v)for(var x in v)s=s.split("{"+x+"}").join(v[x]);return s}
+var $=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+var img=function(p){return "img/P"+String(p).padStart(3,"0")+".jpg"};
+var BASE={},ORDER=[],PHOTOS=[],ov={},pov={},db=null,canEdit=false,dirtyCars={},dirtyPhotos={},timer=null,open=null,gi=0,chips={},LS="catalogo-coches-v1",current=[];
+var ESTADOS=["","Como nuevo","Muy bueno","Bueno","Con defectos","Para piezas"];
+var TXT=["cat","marca","ref","modelo","ev","escala","caja","obs","verificar","edicion","tipo","fuente"];
+
+function raw(id){var b=BASE[id],o=ov[id]||{},r={};for(var k in b)r[k]=b[k];for(var k2 in o)r[k2]=o[k2];return r}
+/* Vista traducida: lo que editó el propietario se muestra tal cual; lo demás, en el idioma elegido */
+function car(id){var r=raw(id),o=ov[id]||{},t=(BASE[id].tr||{})[LANG]||{};if(LANG!=="es")TXT.forEach(function(k){if(!(k in o)&&t[k]!=null)r[k]=t[k]});return r}
+function slot(p){return pov[p.p]!==undefined?pov[p.p]:p.slot}
+function ptxt(p){return (LANG!=="es"&&p.tr&&p.tr[LANG])||p.txt}
+function photosOf(id){return PHOTOS.filter(function(p){return slot(p)===id}).map(function(p){return p.p})}
+function num(v){var n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:null}
+function mid(c){var a=num(c.pmin),b=num(c.pmax);if(a==null&&b==null)return null;if(a==null)return b;if(b==null)return a;return(a+b)/2}
+function eur(n){if(n==null)return "–";try{return new Intl.NumberFormat(LOC[LANG],{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(Math.round(n))}catch(e){return Math.round(n)+" €"}}
+function brand(m){return String(m).split(" (")[0].split(" / ")[0]}
+function dudas(c){return c.conf!=="Alta"||!!String(c.verificar).trim()}
+function tri(v){return T(v==="si"?"tri_si":v==="no"?"tri_no":"tri_q")}
+
+function setSave(t,warn){var e=$("save");e.textContent=t;e.className="save"+(warn?" local":"")}
+function toast(t){var e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},3200)}
+function persistLocal(){try{localStorage.setItem(LS,JSON.stringify({ov:ov,pov:pov}))}catch(e){}}
+function schedule(){persistLocal();setSave(T("saving"));clearTimeout(timer);timer=setTimeout(flush,700)}
+async function flush(){
+  if(!db)return;
+  var cs=Object.keys(dirtyCars),ps=Object.keys(dirtyPhotos);dirtyCars={};dirtyPhotos={};
+  try{for(var i=0;i<cs.length;i++)await db.doc("cars/"+cs[i]).set(ov[cs[i]]||{});for(var j=0;j<ps.length;j++)await db.doc("photos/P"+ps[j]).set({slot:pov[ps[j]]});setSave(T("saved"))}
+  catch(e){cs.forEach(function(k){dirtyCars[k]=1});ps.forEach(function(k){dirtyPhotos[k]=1});setSave(T("save_fail"),true)}
+}
+function setField(id,k,v){
+  if(!canEdit)return;var b=BASE[id];ov[id]=ov[id]||{};
+  var same=typeof v==="boolean"?v===!!b[k]:String(b[k]==null?"":b[k])===String(v==null?"":v);
+  if(same)delete ov[id][k];else ov[id][k]=v;dirtyCars[id]=1;schedule();
+}
+
+/* ---------- idioma ---------- */
+function opt(v,l,sel){return '<option value="'+esc(v)+'"'+(sel?' selected':'')+'>'+esc(l)+'</option>'}
+function applyStatic(){
+  document.documentElement.lang=HTML_LANG[LANG];document.title=T("title");
+  [].forEach.call(document.querySelectorAll("[data-t]"),function(e){e.textContent=T(e.dataset.t)});
+  [].forEach.call(document.querySelectorAll("[data-tp]"),function(e){e.placeholder=T(e.dataset.tp)});
+  [].forEach.call(document.querySelectorAll(".lang button"),function(b){b.setAttribute("aria-pressed",b.dataset.lang===LANG)});
+  $("sub").textContent=canEdit?T("sub_edit"):T("sub_read",{n:ORDER.length});
+  $("tabs").setAttribute("aria-label",T("tab_cars")+" / "+T("tab_photos"));
+  $("tab-coches").href="#"+LANG;$("tab-fotos").href="#fotos-"+LANG;
+  var s=$("f-sort").value||"id";$("f-sort").innerHTML=opt("id",T("sort_id"))+opt("val",T("sort_val"))+opt("marca",T("sort_brand"))+opt("modelo",T("sort_model"));$("f-sort").value=s;
+  var p=$("pf").value||"all";$("pf").innerHTML=opt("all",T("pf_all"))+opt("ind",T("pf_ind"))+opt("GRUPAL",T("pf_grp"))+opt("REF",T("pf_ref"))+opt("NONE",T("pf_none"));$("pf").value=p;
+  ["f-cat","f-marca","f-escala","f-sort","pf"].forEach(function(i,n){$(i).setAttribute("aria-label",[T("f_cat"),T("f_marca"),T("f_escala"),T("sort_id"),T("tab_photos")][n])});
+  $("pf-help").textContent=canEdit?T("pf_help_edit"):T("pf_help_read");
+  $("d-prev").setAttribute("aria-label",T("prev_car"));$("d-next").setAttribute("aria-label",T("next_car"));$("kbd").textContent=T("kbd");
+  [].forEach.call(document.querySelectorAll(".edit-only"),function(e){e.hidden=!canEdit});$("stat-rev").hidden=!canEdit;
+  if(!canEdit&&db===null&&started)setSave(T("readonly"));
+}
+var started=false;
+function setLang(l,fromHash){
+  if(!S[l])return;LANG=l;try{localStorage.setItem(LS+"-lang",l)}catch(e){}
+  if(!fromHash){var f=location.hash.indexOf("fotos")>=0;var h="#"+(f?"fotos-":"")+l;if(location.hash!==h)location.hash=h}
+  applyStatic();buildFilters(true);route(true);if(open)openCar(open,true);
+}
+function langFromHash(){var m=location.hash.match(/(?:^#|-)(es|en|no)$/);return m?m[1]:null}
+function detectLang(){var h=langFromHash();if(h)return h;try{var s=localStorage.getItem(LS+"-lang");if(S[s])return s}catch(e){}var n=(navigator.language||"es").toLowerCase();if(/^(nb|nn|no)/.test(n))return"no";if(/^es/.test(n))return"es";return"en"}
+document.querySelector(".lang").addEventListener("click",function(e){var b=e.target.closest("button[data-lang]");if(b)setLang(b.dataset.lang)});
+
+/* ---------- filtros y rejilla ---------- */
+function uniq(a){return a.filter(function(v,i){return v&&a.indexOf(v)===i}).sort(function(x,y){return x.localeCompare(y,LOC[LANG])})}
+function buildFilters(reset){
+  var all=ORDER.map(car),keep=reset?["","",""]:[$("f-cat").value,$("f-marca").value,$("f-escala").value];
+  $("f-cat").innerHTML=opt("",T("all_cat"))+uniq(all.map(function(c){return c.cat})).map(function(v){return opt(v,v)}).join("");
+  $("f-marca").innerHTML=opt("",T("all_brand"))+uniq(all.map(function(c){return brand(c.marca)})).map(function(v){return opt(v,v)}).join("");
+  $("f-escala").innerHTML=opt("",T("all_scale"))+uniq(all.map(function(c){return c.escala})).map(function(v){return opt(v,v)}).join("");
+  $("f-cat").value=keep[0];$("f-marca").value=keep[1];$("f-escala").value=keep[2];
+}
+function filtered(){
+  var q=$("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean),cat=$("f-cat").value,ma=$("f-marca").value,es=$("f-escala").value;
+  var list=ORDER.map(car).filter(function(c){
+    if(cat&&c.cat!==cat)return false;if(ma&&brand(c.marca)!==ma)return false;if(es&&c.escala!==es)return false;
+    if(chips.pend&&c.revisado)return false;if(chips.duda&&!dudas(c))return false;if(chips.caja&&c.cajaT!=="si")return false;if(chips.cert&&c.certT!=="si")return false;
+    if(chips.lim&&!String(c.edicion).trim())return false;if(chips.sinprecio&&mid(c)!=null)return false;
+    if(q.length){var r=raw(c.id),hay=[c.id,c.marca,c.ref,c.modelo,c.ev,c.dorsal?("#"+c.dorsal+" "+c.dorsal):"",c.escala,c.cat,c.obs,c.edicion,c.caja,r.marca,r.modelo,r.ev,r.cat,r.obs,r.caja].join(" ").toLowerCase();for(var i=0;i<q.length;i++)if(hay.indexOf(q[i])<0)return false}
+    return true});
+  var s=$("f-sort").value,L=LOC[LANG];
+  if(s==="val")list.sort(function(a,b){return(mid(b)||0)-(mid(a)||0)});
+  else if(s==="marca")list.sort(function(a,b){return a.marca.localeCompare(b.marca,L)||a.modelo.localeCompare(b.modelo,L)});
+  else if(s==="modelo")list.sort(function(a,b){return a.modelo.localeCompare(b.modelo,L)});
+  return list;
+}
+function cardHTML(c){
+  var ph=photosOf(c.id),cls="card"+(c.revisado&&canEdit?" rev":c.conf==="Baja"?" baja":dudas(c)?" duda":"");
+  var pills='<span class="pill">'+esc(c.escala)+'</span>';
+  if(c.estado)pills+='<span class="pill">'+esc(T("est_"+c.estado))+'</span>';
+  if(c.cajaT==="si")pills+='<span class="pill ok">'+esc(T("p_box"))+'</span>';
+  if(c.certT==="si")pills+='<span class="pill ok">'+esc(T("p_cert"))+'</span>';
+  if(String(c.edicion).trim())pills+='<span class="pill">'+esc(T("p_lim"))+'</span>';
+  if(c.conf==="Baja")pills+='<span class="pill bad">'+esc(T("p_unid"))+'</span>';else if(dudas(c))pills+='<span class="pill warn">'+esc(T("p_doubt"))+'</span>';
+  var pr=mid(c)==null?'<span class="price"><small>'+esc(T("no_price"))+'</small></span>':'<span class="price">'+esc(eur(num(c.pmin)))+' – '+esc(eur(num(c.pmax)))+'</span>';
+  return '<button type="button" class="'+cls+'" data-id="'+esc(c.id)+'"><div class="ph">'+(ph.length?'<img loading="lazy" alt="" src="'+img(ph[0])+'"><span class="n">'+esc(ph.length===1?T("photo1"):T("photos",{n:ph.length}))+'</span>':'<div class="none">'+esc(T("no_photo"))+'</div>')+'</div><div class="bd"><div class="id"><span>'+esc(c.id)+(c.dorsal?' · #'+esc(c.dorsal):'')+'</span><span>'+(c.revisado&&canEdit?esc(T("reviewed")):'')+'</span></div><h3>'+esc(c.modelo)+'</h3><div class="sub">'+esc(brand(c.marca))+(c.ref?' · '+esc(c.ref):'')+(c.ev?'<br>'+esc(c.ev):'')+'</div><div class="pills">'+pills+'</div>'+pr+'</div></button>';
+}
+function render(){
+  current=filtered();$("grid").innerHTML=current.map(cardHTML).join("");$("empty").hidden=current.length>0;
+  var all=ORDER.map(car),rev=all.filter(function(c){return c.revisado}).length,lo=0,hi=0;
+  current.forEach(function(c){var a=num(c.pmin),b=num(c.pmax);if(a!=null)lo+=a;if(b!=null)hi+=b;else if(a!=null)hi+=a});
+  $("s-shown").textContent=current.length+" "+T("of")+" "+all.length;
+  $("s-rev").textContent=rev+" "+T("of")+" "+all.length;$("s-bar").style.width=(100*rev/all.length)+"%";
+  $("s-val").textContent=eur(lo)+" – "+eur(hi);
+}
+
+/* ---------- ficha ---------- */
+function seg(k,v){return '<div class="seg" data-k="'+k+'">'+["si","no","?"].map(function(o){return'<button type="button" data-v="'+o+'" aria-pressed="'+(v===o)+'">'+esc(tri(o))+'</button>'}).join("")+'</div>'}
+function fld(k,w,val,type){return '<div class="fld '+w+'"><label for="e-'+k+'">'+esc(T("f_"+k))+'</label>'+(type==="area"?'<textarea id="e-'+k+'" data-k="'+k+'">'+esc(val)+'</textarea>':'<input id="e-'+k+'" data-k="'+k+'" value="'+esc(val)+'"'+(type==="num"?' inputmode="decimal"':'')+'>')+'</div>'}
+function kv(label,val,cls){return(val===""||val==null)?"":'<div class="'+(cls||"")+'"><dt>'+esc(label)+'</dt><dd>'+esc(val)+'</dd></div>'}
+function gallery(id){
+  var ph=photosOf(id);if(!ph.length)return '<div class="note">'+esc(T("group_only"))+(canEdit?" "+esc(T("group_only_edit")):"")+'</div>';
+  if(gi>=ph.length)gi=0;
+  return '<div class="gal" id="gal" tabindex="0" aria-label="'+esc(T("tab_photos"))+'">'+ph.map(function(p){return'<figure><img alt="'+esc(T("photo"))+' P'+p+'" src="'+img(p)+'"><figcaption>P'+p+'</figcaption></figure>'}).join("")+'</div>'+(ph.length>1?'<div class="gnav"><button class="btn" type="button" id="g-prev" aria-label="'+esc(T("prev_photo"))+'">‹</button><div class="thumbs" id="thumbs">'+ph.map(function(p,i){return'<button type="button" data-i="'+i+'" aria-current="'+(i===gi)+'" aria-label="'+esc(T("photo"))+' P'+p+'"><img alt="" src="'+img(p)+'"></button>'}).join("")+'</div><button class="btn" type="button" id="g-next" aria-label="'+esc(T("next_photo"))+'">›</button></div>':'');
+}
+function readView(c){
+  var h='<dl class="kv">'+kv(T("f_marca"),c.marca)+kv(T("f_ref"),c.ref)+kv(T("f_ev"),c.ev)+kv(T("f_dorsal"),c.dorsal)+kv(T("f_escala"),c.escala)+kv(T("f_cat"),c.cat)+'</dl>';
+  h+='<div class="grp" style="grid-column:auto">'+esc(T("g_state"))+'</div><dl class="kv">'+kv(T("f_estado"),T("est_"+(c.estado||"")))+kv(T("f_urna"),tri(c.urnaT))+kv(T("f_caja"),tri(c.cajaT)+(c.caja?" · "+c.caja:""))+kv(T("f_cert"),tri(c.certT)+(c.cert?" · "+c.cert:""))+kv(T("f_edicion"),c.edicion)+kv(T("f_obs"),c.obs,"w")+'</dl>';
+  h+='<div class="grp" style="grid-column:auto">'+esc(T("g_price"))+'</div>';
+  if(mid(c)==null)h+='<p class="src">'+esc(T("no_price"))+(c.fuente?" · "+esc(c.fuente):"")+'</p>';
+  else h+='<dl class="kv"><div><dt>'+esc(T("f_range"))+'</dt><dd class="big">'+esc(eur(num(c.pmin)))+' – '+esc(eur(num(c.pmax)))+'</dd></div><div><dt>'+esc(T("f_mid"))+'</dt><dd class="big">'+esc(eur(mid(c)))+'</dd></div></dl><p class="src">'+(c.tipo?'<b>'+esc(c.tipo)+'.</b> ':'')+esc(c.fuente)+'<br>'+esc(T("price_note"))+'</p>';
+  return h;
+}
+function editView(id){
+  var c=raw(id),h='<div class="form">'+(LANG!=="es"?'<div class="fld w6 src">'+esc(T("edit_note"))+'</div>':'')+'<div class="grp">'+esc(T("g_ident"))+'</div>'+fld("modelo","w6",c.modelo)+fld("marca","",c.marca)+fld("ref","",c.ref)+fld("ev","w6",c.ev)+fld("dorsal","w2",c.dorsal)+fld("escala","w2",c.escala)+fld("cat","w2",c.cat);
+  h+='<div class="fld w2"><label for="e-conf">'+esc(T("f_conf"))+'</label><select id="e-conf" data-k="conf">'+["Alta","Media","Baja"].map(function(o){return opt(o,T("conf_"+o),c.conf===o)}).join("")+'</select></div>'+fld("verificar","w6",c.verificar);
+  h+='<div class="grp">'+esc(T("g_state"))+'</div><div class="fld w2"><label for="e-estado">'+esc(T("f_estado"))+'</label><select id="e-estado" data-k="estado">'+ESTADOS.map(function(o){return opt(o,T("est_"+o),c.estado===o)}).join("")+'</select></div>';
+  h+='<div class="fld w2"><label>'+esc(T("f_urna"))+'</label>'+seg("urnaT",c.urnaT)+'</div><div class="fld w2"><label>'+esc(T("f_caja"))+'</label>'+seg("cajaT",c.cajaT)+'</div>';
+  h+='<div class="fld"><label for="e-caja">'+esc(T("f_cajaq"))+'</label><input id="e-caja" data-k="caja" value="'+esc(c.caja)+'"></div><div class="fld"><label>'+esc(T("f_cert"))+'</label>'+seg("certT",c.certT)+'</div>';
+  h+='<div class="fld"><label for="e-cert">'+esc(T("f_certno"))+'</label><input id="e-cert" data-k="cert" value="'+esc(c.cert)+'"></div>'+fld("edicion","",c.edicion)+fld("obs","w6",c.obs,"area");
+  h+='<div class="grp">'+esc(T("g_price"))+'</div>'+fld("pmin","w2",c.pmin==null?"":c.pmin,"num")+fld("pmax","w2",c.pmax==null?"":c.pmax,"num")+'<div class="fld w2"><label for="e-mid">'+esc(T("f_mid"))+'</label><input id="e-mid" value="'+esc(eur(mid(c)))+'" disabled></div>';
+  var v=car(id);h+='<div class="fld w6 src">'+(v.tipo?'<b>'+esc(v.tipo)+'.</b> ':'')+esc(v.fuente)+'<br>'+esc(T("price_note"))+'</div></div>';
+  return h;
+}
+function openCar(id,keepPhoto){
+  if(!BASE[id])return;if(!keepPhoto)gi=0;open=id;var c=car(id),i=current.findIndex(function(x){return x.id===id});
+  $("d-title").innerHTML='<small>'+esc(c.id)+(i>=0?' · '+esc(T("in_view",{i:i+1,n:current.length})):'')+'</small>'+esc(c.modelo);
+  var h=gallery(id);
+  if(String(c.verificar).trim())h+='<div class="note"><b>'+esc(T("to_check"))+'</b> '+esc(c.verificar)+'</div>';
+  h+=canEdit?editView(id):readView(c);
+  $("d-body").innerHTML=h;$("d-body").scrollTop=0;
+  var r=$("d-rev");r.setAttribute("aria-pressed",!!c.revisado);r.textContent=c.revisado?T("rev_done"):T("rev_mark");
+  $("drawer").hidden=false;$("scrim").hidden=false;showPhoto(gi,true);
+}
+function showPhoto(i,instant){var g=$("gal");if(!g)return;var n=g.children.length;gi=(i+n)%n;g.scrollTo({left:g.clientWidth*gi+8*gi,behavior:instant?"auto":"smooth"});var t=$("thumbs");if(t)[].forEach.call(t.children,function(b,j){b.setAttribute("aria-current",j===gi)})}
+function closeCar(){open=null;$("drawer").hidden=true;$("scrim").hidden=true;render()}
+function step(d){if(!open||!current.length)return;var i=current.findIndex(function(x){return x.id===open});i=i<0?0:(i+d+current.length)%current.length;openCar(current[i].id)}
+function toggleRev(force){if(!open||!canEdit)return;var c=raw(open),v=force===undefined?!c.revisado:force;setField(open,"revisado",v);var r=$("d-rev");r.setAttribute("aria-pressed",v);r.textContent=v?T("rev_done"):T("rev_mark")}
+
+$("d-body").addEventListener("input",function(e){var k=e.target.dataset.k;if(!k||!open||!canEdit)return;var v=e.target.value;if(k==="pmin"||k==="pmax"){v=v.trim()===""?null:num(v);if(v===null&&e.target.value.trim()!=="")return}setField(open,k,v);if(k==="pmin"||k==="pmax")$("e-mid").value=eur(mid(raw(open)))});
+$("d-body").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;var s=b.closest(".seg");
+  if(s&&open&&canEdit){setField(open,s.dataset.k,b.dataset.v);[].forEach.call(s.children,function(x){x.setAttribute("aria-pressed",x===b)});return}
+  if(b.id==="g-prev")showPhoto(gi-1);else if(b.id==="g-next")showPhoto(gi+1);else if(b.dataset.i!==undefined)showPhoto(+b.dataset.i);
+});
+$("d-prev").onclick=function(){step(-1)};$("d-next").onclick=function(){step(1)};$("d-close").onclick=closeCar;$("scrim").onclick=closeCar;
+$("d-rev").onclick=function(){toggleRev()};
+$("d-revnext").onclick=function(){toggleRev(true);var i=current.findIndex(function(x){return x.id===open});if(i>=0&&i<current.length-1)openCar(current[i+1].id);else{closeCar();toast(T("last"))}};
+addEventListener("keydown",function(e){if(!open)return;if(e.key==="Escape")closeCar();else if(e.altKey&&e.key==="ArrowRight"){e.preventDefault();step(1)}else if(e.altKey&&e.key==="ArrowLeft"){e.preventDefault();step(-1)}else if(!e.altKey&&document.activeElement===$("gal")){if(e.key==="ArrowRight"){e.preventDefault();showPhoto(gi+1)}else if(e.key==="ArrowLeft"){e.preventDefault();showPhoto(gi-1)}}});
+$("grid").addEventListener("click",function(e){var c=e.target.closest(".card");if(c)openCar(c.dataset.id)});
+
+/* ---------- vista de fotos ---------- */
+function slotLabel(s){return s==="GRUPAL"?T("group"):s==="REF"?T("refcap"):BASE[s]?s+" · "+car(s).modelo:T("unassigned")}
+function renderPhotos(){
+  var f=$("pf").value,opts=canEdit?ORDER.map(function(id){return opt(id,(id+" · "+car(id).modelo).slice(0,60))}).join(""):"";
+  $("pgrid").innerHTML=PHOTOS.filter(function(p){var s=slot(p);return f==="all"||(f==="ind"?!!BASE[s]:f==="NONE"?s==="":s===f)}).map(function(p){
+    var s=slot(p),ctl=canEdit?'<select data-p="'+p.p+'" aria-label="'+esc(T("photo"))+' P'+p.p+'">'+opt("",T("unassigned"))+opt("GRUPAL",T("group"))+opt("REF",T("refcap"))+opts+'</select>':'<span>'+esc(slotLabel(s))+'</span>';
+    return '<div class="ptile"><button type="button" data-open="'+p.p+'" aria-label="'+esc(T("photo"))+' P'+p.p+'"><img loading="lazy" alt="" src="'+img(p.p)+'"></button><div class="pb"><b>P'+p.p+'</b>'+ctl+'<span class="t">'+esc(BASE[s]?"":ptxt(p))+'</span></div></div>'}).join("");
+  if(canEdit)[].forEach.call($("pgrid").querySelectorAll("select"),function(el){el.value=slot(PHOTOS[+el.dataset.p-1])});
+}
+$("pgrid").addEventListener("change",function(e){var p=e.target.dataset.p;if(!p||!canEdit)return;pov[p]=e.target.value;dirtyPhotos[p]=1;schedule();toast(T("moved",{p:"P"+p}))});
+$("pgrid").addEventListener("click",function(e){var b=e.target.closest("button[data-open]");if(!b)return;var p=PHOTOS[+b.dataset.open-1],s=slot(p);if(BASE[s]){current=filtered();if(current.findIndex(function(x){return x.id===s})<0)current=ORDER.map(car);gi=Math.max(0,photosOf(s).indexOf(p.p));openCar(s,true)}else toast("P"+p.p+": "+(ptxt(p)||T("no_car")))});
+$("pf").onchange=renderPhotos;
+
+/* ---------- navegación, filtros, exportar ---------- */
+function route(){var f=location.hash.indexOf("fotos")>=0;$("v-fotos").hidden=!f;$("v-coches").hidden=f;$("tab-fotos").setAttribute("aria-current",f?"page":"false");$("tab-coches").setAttribute("aria-current",f?"false":"page");if(f)renderPhotos();else render()}
+addEventListener("hashchange",function(){var l=langFromHash();if(l&&l!==LANG)setLang(l,true);else route()});
+["q","f-cat","f-marca","f-escala","f-sort"].forEach(function(i){$(i).addEventListener("input",render)});
+$("chips").addEventListener("click",function(e){var b=e.target.closest(".chip");if(!b)return;var k=b.dataset.chip;chips[k]=!chips[k];b.setAttribute("aria-pressed",!!chips[k]);render()});
+$("clear").onclick=function(){$("q").value="";$("f-cat").value="";$("f-marca").value="";$("f-escala").value="";chips={};[].forEach.call(document.querySelectorAll(".chip"),function(b){b.setAttribute("aria-pressed","false")});render()};
+var COLS=[["id","ID"],["cat","f_cat"],["marca","f_marca"],["ref","f_ref"],["modelo","f_modelo"],["ev","f_ev"],["dorsal","f_dorsal"],["escala","f_escala"],["fotos","fotos_col"],["estado","f_estado"],["urnaT","f_urna"],["cajaT","f_caja"],["caja","f_cajaq"],["certT","f_cert"],["cert","f_certno"],["edicion","f_edicion"],["obs","f_obs"],["conf","f_conf"],["verificar","f_verificar"],["pmin","f_pmin"],["pmax","f_pmax"],["tipo","col_tipo"],["fuente","col_fuente"],["revisado","rev_col"]];
+function rowOf(c){var o={};COLS.forEach(function(k){var v=c[k[0]],h=T(k[1]);if(k[0]==="fotos")v=photosOf(c.id).map(function(p){return"P"+p}).join(", ");else if(/T$/.test(k[0]))v=tri(v);else if(k[0]==="revisado"){if(!canEdit)return;v=v?T("yes"):T("no")}else if(k[0]==="estado")v=T("est_"+(v||""));else if(k[0]==="conf")v=T("conf_"+v);o[h]=v==null?"":String(v)});return o}
+function csv(){var rows=ORDER.map(car).map(rowOf),hd=Object.keys(rows[0]||{}),q=function(s){return'"'+String(s).replace(/"/g,'""')+'"'};return"\ufeff"+[hd.map(q).join(";")].concat(rows.map(function(r){return hd.map(function(h){return q(r[h])}).join(";")})).join("\r\n")}
+$("export").onclick=async function(){
+  var data=csv(),dl=null;try{dl=await Promise.race([window.claude&&window.claude.use?window.claude.use("downloads"):null,new Promise(function(r){setTimeout(function(){r(null)},4000)})])}catch(e){}
+  if(dl){try{await dl.save({filename:"catalogo-coches-a-escala-"+LANG+".csv",data:data});toast(T("csv_ok"));return}catch(e){}}
+  if(!window.claude){try{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"}));a.download="catalogo-coches-a-escala-"+LANG+".csv";document.body.appendChild(a);a.click();a.remove();toast(T("csv_ok"));return}catch(e){}}
+  try{await navigator.clipboard.writeText(data);toast(T("csv_copied"))}catch(e){toast(T("csv_fail"))}
+};
+addEventListener("claude:export",function(e){try{e.detail.setRows("#grid",ORDER.map(car).map(rowOf))}catch(x){}});
+
+/* ---------- arranque ---------- */
+async function loadDb(){
+  var d=null;try{d=await Promise.race([window.claude&&window.claude.use?window.claude.use("db"):null,new Promise(function(r){setTimeout(function(){r(null)},10000)})])}catch(e){d=null}
+  if(!d){db=null;canEdit=false;ov={};pov={};applyStatic();setSave(T("readonly"));route();if(open)openCar(open,true);return}
+  try{
+    var res=await Promise.race([Promise.all([d.collection("cars").get(),d.collection("photos").get()]),new Promise(function(_,rej){setTimeout(function(){rej(new Error("t"))},10000)})]);
+    var local=ov;ov={};pov={};
+    res[0].docs.forEach(function(x){if(BASE[x.id]){var o={},v=x.data()||{};for(var k in v)o[k]=v[k];ov[x.id]=o}});
+    res[1].docs.forEach(function(x){var p=String(x.id).replace(/^P/,""),v=x.data()||{};if(PHOTOS[+p-1]&&typeof v.slot==="string")pov[p]=v.slot});
+    db=d;canEdit=true;persistLocal();applyStatic();buildFilters();route();if(open)openCar(open,true);setSave(T("saved"));
+  }catch(e){db=null;canEdit=false;ov={};pov={};applyStatic();setSave(T("readonly"));route()}
+}
+async function start(){
+  LANG=detectLang();applyStatic();setSave(T("loading"));
+  try{var r=await fetch("data.json");var d=await r.json();d.cars.forEach(function(c){BASE[c.id]=c;ORDER.push(c.id)});PHOTOS=d.photos}
+  catch(e){$("empty").hidden=false;$("empty").textContent=T("load_error");setSave("",true);return}
+  started=true;applyStatic();buildFilters();route();loadDb();
+}
+start();
+})();
+</script>
+</body>
+</html>
